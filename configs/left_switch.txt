@@ -1,0 +1,39 @@
+! ============================================================
+! LEFT SWITCH CONFIGURATION
+! VLANs: 10 (IT), 20 (HR - transit only), 30 (CS/Server)
+! ============================================================
+
+! Create VLANs
+vlan 10
+ name IT
+vlan 20
+ name HR
+vlan 30
+ name CS
+exit
+
+! Access ports - VLAN 10 (IT)
+interface FastEthernet0/1
+ switchport mode access
+ switchport access vlan 10
+interface FastEthernet0/2
+ switchport mode access
+ switchport access vlan 10
+interface FastEthernet0/3
+ switchport mode access
+ switchport access vlan 10
+
+! Access port - VLAN 30 (Server)
+interface FastEthernet0/5
+ switchport mode access
+ switchport access vlan 30
+
+! Trunk to Router (ROAS uplink)
+interface FastEthernet0/6
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30
+
+! Trunk to Right Switch (inter-switch link)
+interface FastEthernet0/4
+ switchport mode trunk
+ switchport trunk allowed vlan 10,20,30

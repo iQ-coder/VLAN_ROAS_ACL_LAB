@@ -1,0 +1,87 @@
+! ============================================================
+! ROUTER CONFIGURATION
+! Router-on-a-Stick: GigabitEthernet0/0 with 3 subinterfaces
+! ============================================================
+
+! Physical interface - no IP, must be up
+interface GigabitEthernet0/0
+ no shutdown
+
+! Subinterface - VLAN 10 (IT)
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 10
+ ip address 192.168.10.1 255.255.255.0
+ ip access-group IT_ACL in
+
+! Subinterface - VLAN 20 (HR)
+interface GigabitEthernet0/0.20
+ encapsulation dot1Q 20
+ ip address 192.168.20.1 255.255.255.0
+ ip access-group HR_ACL in
+
+! Subinterface - VLAN 30 (CS/Server)
+interface GigabitEthernet0/0.30
+ encapsulation dot1Q 30
+ ip address 192.168.30.1 255.255.255.0
+ ip access-group CS_TO_PC0_SSH in
+ ip access-group ALLOW_FTP_ONLY out
+
+! ============================================================
+! ACCESS CONTROL LISTS
+! ============================================================
+
+! IT ACL - inbound on g0/0.10
+! Allows FTP to server, HTTP/HTTPS to HR, blocks rest to server
+ip access-list extended IT_ACL
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.30.3 eq 21
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.30.3 eq 20
+ deny ip 192.168.10.0 0.0.0.255 192.168.30.0 0.0.0.255
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 80
+ permit tcp 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255 eq 443
+ deny ip 192.168.10.0 0.0.0.255 192.168.20.0 0.0.0.255
+ permit ip any any
+
+! HR ACL - inbound on g0/0.20
+! Allows FTP to server, HTTP/HTTPS to IT, blocks rest
+ip access-list extended HR_ACL
+ permit tcp 192.168.20.0 0.0.0.255 host 192.168.30.3 eq 21
+ permit tcp 192.168.20.0 0.0.0.255 host 192.168.30.3 eq 20
+ deny ip 192.168.20.0 0.0.0.255 192.168.30.0 0.0.0.255
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 80
+ permit tcp 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255 eq 443
+ deny ip 192.168.20.0 0.0.0.255 192.168.10.0 0.0.0.255
+ permit ip any any
+
+! Server ACL - inbound on g0/0.30
+! Server can only reach PC0 via SSH, plus FTP return traffic
+ip access-list extended CS_TO_PC0_SSH
+ permit tcp host 192.168.30.3 192.168.10.0 0.0.0.255 eq 21
+ permit tcp host 192.168.30.3 192.168.10.0 0.0.0.255 eq 20
+ permit tcp host 192.168.30.3 192.168.20.0 0.0.0.255 eq 21
+ permit tcp host 192.168.30.3 192.168.20.0 0.0.0.255 eq 20
+ permit tcp host 192.168.30.3 host 192.168.10.2 eq 22
+ deny ip any any
+
+! Server outbound ACL - outbound on g0/0.30
+! Only FTP traffic allowed to reach the server
+ip access-list extended ALLOW_FTP_ONLY
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.30.3 eq 21
+ permit tcp 192.168.10.0 0.0.0.255 host 192.168.30.3 eq 20
+ permit tcp 192.168.20.0 0.0.0.255 host 192.168.30.3 eq 21
+ permit tcp 192.168.20.0 0.0.0.255 host 192.168.30.3 eq 20
+ deny ip any 192.168.30.0 0.0.0.255
+ permit ip any any
+
+! Internet ACL - outbound on g0/1
+! All VLANs restricted to HTTP and HTTPS only
+ip access-list extended INTERNET_ACL
+ permit tcp 192.168.10.0 0.0.0.255 any eq 80
+ permit tcp 192.168.10.0 0.0.0.255 any eq 443
+ permit tcp 192.168.20.0 0.0.0.255 any eq 80
+ permit tcp 192.168.20.0 0.0.0.255 any eq 443
+ permit tcp 192.168.30.0 0.0.0.255 any eq 80
+ permit tcp 192.168.30.0 0.0.0.255 any eq 443
+ deny ip any any
+
+interface GigabitEthernet0/1
+ ip access-group INTERNET_ACL out
